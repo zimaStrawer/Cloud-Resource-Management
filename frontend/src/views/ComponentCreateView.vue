@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sampleMode } from '../api/http'
 import {
   Alert as TAlert, Button as TButton, Cascader as TCascader, Dialog as TDialog, Form as TForm,
   FormItem as TFormItem, Input as TInput, InputNumber as TInputNumber, Link as TLink,
@@ -15,6 +16,7 @@ import { architectures, systems, type Category, type ComponentRegistration, type
 import DevicePickerDialog from '../components/DevicePickerDialog.vue'
 
 const router = useRouter()
+const imageLimitMiB = location.hostname.endsWith('.pages.dev') ? 100 : 512
 const categories = ref<Category[]>([])
 const devices = ref<DeviceAsset[]>([]), selectedDevices=ref<string[]>([])
 const deviceDialog=ref(false),quickPopup=ref(false)
@@ -118,7 +120,7 @@ function validate(mode:'draft'|'register') {
   if (!/^\d+\.\d+\.\d+$/.test(versionBase.value.trim())) return issue('版本号','版本号请填写主版本.次版本.修订号，例如 1.2.0')
   const file = localFile.value, address = version.image.trim()
   if (imageSource.value==='local') {
-    if (file && (!file.size || file.size>512*1024*1024 || !/\.(tar|tar\.gz|tgz)$/i.test(file.name))) return issue('镜像来源','请上传有效的 tar / tar.gz / tgz 镜像包，大小不超过 512 MiB')
+    if (file && (!file.size || file.size>imageLimitMiB*1024*1024 || !/\.(tar|tar\.gz|tgz)$/i.test(file.name))) return issue('镜像来源',`请上传有效的 tar / tar.gz / tgz 镜像包，大小不超过 ${imageLimitMiB} MiB`)
     if (!file && mode==='register') return issue('镜像来源','请上传镜像包')
   } else if (address || mode==='register') {
     if (imageSource.value==='url' && !/^https?:\/\/[^/\s]+(\/\S*)?$/.test(address)) return issue('镜像包 URL','请填写以 http:// 或 https:// 开头的镜像包地址')
@@ -215,7 +217,7 @@ async function submit(mode:'draft'|'register') {
         <section class="form-section" aria-labelledby="deploy-title"><h2 id="deploy-title">部署配置</h2>
           <t-form-item label="镜像来源" required-mark><div class="image-source" aria-label="镜像来源" tabindex="-1"><t-tabs v-model:value="imageSource" class="image-tabs"><t-tab-panel value="local" label="本地上传" /><t-tab-panel value="registry" label="镜像仓库" /><t-tab-panel value="url" label="URL 导入" /></t-tabs>
             <div v-if="imageSource==='local'" class="image-upload"><t-upload theme="custom" draggable :auto-upload="false" :max="1" accept=".tar,.tar.gz,.tgz" :size-limit="{size:0.5,unit:'GB'}" @select-change="selectFile">
-              <div class="upload-content"><span><b>点击上传</b> / 拖拽到此区域上传镜像包</span><small>{{ localFile?.name || '支持 .tar / .tar.gz / .tgz，最大 0.5GB' }}</small></div>
+              <div class="upload-content"><span><b>点击上传</b> / 拖拽到此区域上传镜像包</span><small>{{ localFile?.name || `支持 .tar / .tar.gz / .tgz，最大 ${imageLimitMiB} MiB` }}</small></div>
             </t-upload><t-link v-if="localFile" theme="primary" @click="selectFile([])">移除镜像包</t-link></div>
             <t-input v-else v-model="version.image" :placeholder="imageSource==='registry'?'请输入镜像仓库地址，例如 registry.example.com/team/image:tag':'请输入镜像包 URL'" :aria-label="imageSource==='registry'?'镜像仓库地址':'镜像包 URL'" />
             <p class="field-hint">请确保符合 OCI/Docker Image 格式 <t-link theme="primary" href="https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-an-image/" target="_blank">查看镜像包规范</t-link></p>
@@ -248,7 +250,7 @@ async function submit(mode:'draft'|'register') {
     <t-dialog :visible="leaveOpen" header="放弃未保存的修改？" :confirm-btn="{content:'放弃修改',theme:'danger'}" cancel-btn="继续编辑"
       @confirm="finishLeave(true)" @close="finishLeave(false)">离开后会丢失已填写的组件和版本配置。可以继续编辑，或保存草稿后再离开。</t-dialog>
     <t-alert v-if="error" theme="error" :message="error" role="alert" />
-    <footer class="create-footer"><div><t-button variant="outline" @click="back">取消</t-button><t-button variant="outline" :loading="saving" :disabled="loading || !!loadError" @click="submit('draft')">保存草稿</t-button><t-button theme="primary" :loading="saving" :disabled="loading || !!loadError" @click="submit('register')">注册组件</t-button></div></footer>
+    <footer class="create-footer"><div><t-button variant="outline" @click="back">取消</t-button><t-button variant="outline" :loading="saving" :disabled="sampleMode || loading || !!loadError" @click="submit('draft')">保存草稿</t-button><t-button theme="primary" :loading="saving" :disabled="sampleMode || loading || !!loadError" @click="submit('register')">注册组件</t-button></div></footer>
   </section>
 </template>
 

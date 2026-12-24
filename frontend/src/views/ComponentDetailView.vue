@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sampleMode } from '../api/http'
 import {
   Alert as TAlert, Button as TButton, Dialog as TDialog, Empty as TEmpty, Form as TForm,
   FormItem as TFormItem, Input as TInput, InputNumber as TInputNumber, Link as TLink,
@@ -29,7 +30,7 @@ function moveVersion(event: KeyboardEvent, step: number) {
   }
 }
 const categoryPath=computed(()=>detail.value?.categoryPath || '—')
-const editable=computed(()=>!!detail.value && !detail.value.trashed && detail.value.source!=='平台内置')
+const editable=computed(()=>!sampleMode.value && !!detail.value && !detail.value.trashed && detail.value.source!=='平台内置')
 let request: AbortController | undefined
 
 // 路由中的组件 ID 进入 GET /api/components/:id，返回的版本和操作记录驱动当前页。

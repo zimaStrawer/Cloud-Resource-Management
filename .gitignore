@@ -10,6 +10,9 @@ node_modules/
 *.log
 *.pem
 *.key
+*.token
+*-password.txt
+__pycache__/
 *.sqlite*
 *.db
 *.db-*

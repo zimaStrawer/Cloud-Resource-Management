@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sampleMode } from '../api/http'
 import {
   Alert as TAlert, Button as TButton, Dialog as TDialog, Dropdown as TDropdown,
   DropdownItem as TDropdownItem, DropdownMenu as TDropdownMenu, Empty as TEmpty, Form as TForm,
@@ -116,7 +117,7 @@ const columns=computed<PrimaryTableCol[]>(()=>[
 </script>
 <template>
   <section ref="listRoot" class="chain-repository">
-    <div class="chain-heading"><h1>链路仓库</h1><t-button theme="primary" @click="openCreate"><template #icon><AddIcon /></template>新建链路</t-button></div>
+    <div class="chain-heading"><h1>链路仓库</h1><t-button :disabled="sampleMode" theme="primary" @click="openCreate"><template #icon><AddIcon /></template>新建链路</t-button></div>
     <section class="summary chain-summary" aria-label="链路统计">
       <button type="button" class="stat-item" :class="{'picked':scope==='all'}" :aria-pressed="scope==='all'" @click="setScope('all')"><span class="stat"><strong>{{ stats.all }}</strong><span>个</span></span><span>链路总数</span></button>
       <div class="stat-item"><span class="stat"><strong>{{ stats.nodes }}</strong><span>个</span></span><span>编排组件节点</span></div>
@@ -152,16 +153,16 @@ const columns=computed<PrimaryTableCol[]>(()=>[
             <span :title="(item.owner?item.owner+' · ':'')+item.updated+' 更新'">{{ item.updated }} 更新</span>
           </div>
           <div class="chain-card-actions" @click.stop>
-            <t-button v-if="item.trashed" theme="primary" @click="pending={item,action:'restore'}">恢复链路</t-button>
+            <t-button :disabled="sampleMode" v-if="item.trashed" theme="primary" @click="pending={item,action:'restore'}">恢复链路</t-button>
             <template v-else>
-              <t-button class="chain-deploy" theme="primary" @click="deploy(item)">
+              <t-button :disabled="sampleMode" class="chain-deploy" theme="primary" @click="deploy(item)">
                 <template #icon><img src="../assets/chains/system-sum.svg" alt="" /></template>立即部署
               </t-button>
               <t-button class="chain-inspect" theme="primary" variant="outline" @click="openDetail(item)">
                 <template #icon><img src="../assets/chains/browse.svg" alt="" /></template>查看详情
               </t-button>
-              <t-dropdown trigger="click" placement="bottom-right">
-                <t-button theme="primary" variant="text" shape="square" aria-label="更多操作">
+              <t-dropdown :disabled="sampleMode" trigger="click" placement="bottom-right">
+                <t-button :disabled="sampleMode" theme="primary" variant="text" shape="square" aria-label="更多操作">
                   <img src="../assets/chains/ellipsis.svg" alt="" />
                 </t-button>
                 <template #dropdown><t-dropdown-menu>
@@ -179,10 +180,10 @@ const columns=computed<PrimaryTableCol[]>(()=>[
           <template #operation="{row}">
             <div class="table-actions">
               <t-button variant="text" theme="primary" size="small" @click="openDetail(row)">详情</t-button>
-              <t-button v-if="row.trashed" variant="text" theme="primary" size="small" @click="pending={item:row,action:'restore'}">恢复</t-button>
+              <t-button :disabled="sampleMode" v-if="row.trashed" variant="text" theme="primary" size="small" @click="pending={item:row,action:'restore'}">恢复</t-button>
               <template v-else>
-                <t-button variant="text" theme="primary" size="small" @click="deploy(row)">部署</t-button>
-                <t-button variant="text" theme="primary" size="small" @click="pending={item:row,action:'trash'}">删除</t-button>
+                <t-button :disabled="sampleMode" variant="text" theme="primary" size="small" @click="deploy(row)">部署</t-button>
+                <t-button :disabled="sampleMode" variant="text" theme="primary" size="small" @click="pending={item:row,action:'trash'}">删除</t-button>
               </template>
             </div>
           </template>

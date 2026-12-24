@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sampleMode } from '../api/http'
 import {
   Alert as TAlert, Button as TButton, Dialog as TDialog,
   Dropdown as TDropdown, DropdownItem as TDropdownItem, DropdownMenu as TDropdownMenu,
@@ -140,7 +141,7 @@ async function execute() {
 <template>
   <section ref="listRoot" class="catalog-page">
     <div class="catalog-head"><h1>组件列表</h1><div class="create-split" role="group" aria-label="新建组件与选项">
-      <t-button theme="primary" @click="router.push({name:'component-create'})"><template #icon><AddIcon /></template>新建组件</t-button>
+      <t-button theme="primary" :disabled="sampleMode" @click="router.push({name:'component-create'})"><template #icon><AddIcon /></template>新建组件</t-button>
       <t-dropdown trigger="click" :options="[{content:'查看草稿组件',value:'draft'}]" @click="setScope('draft')">
         <t-button theme="primary" shape="square" aria-label="新建选项" aria-haspopup="menu"><ChevronDownIcon /></t-button>
       </t-dropdown>
@@ -175,11 +176,11 @@ async function execute() {
           <template #arch="{row}"><t-tag variant="light">{{ row.arch }}</t-tag></template>
           <template #ops="{row}"><div class="table-actions">
             <t-button variant="text" theme="primary" size="small" @click="openDetail(row)">详情</t-button>
-            <t-button v-if="row.trashed" variant="text" theme="primary" size="small" :disabled="row.source==='平台内置'" @click="pending={row,action:'restore'}">恢复</t-button>
+            <t-button v-if="row.trashed" variant="text" theme="primary" size="small" :disabled="sampleMode || row.source==='平台内置'" @click="pending={row,action:'restore'}">恢复</t-button>
             <template v-else>
-              <t-button variant="text" theme="primary" size="small" :disabled="row.source==='平台内置'" @click="edit(row)">编辑</t-button>
-              <t-dropdown trigger="click" placement="bottom-right" :disabled="row.source==='平台内置'">
-                <t-button variant="text" theme="primary" size="small" aria-haspopup="menu" :disabled="row.source==='平台内置'">更多</t-button>
+              <t-button variant="text" theme="primary" size="small" :disabled="sampleMode || row.source==='平台内置'" @click="edit(row)">编辑</t-button>
+              <t-dropdown trigger="click" placement="bottom-right" :disabled="sampleMode || row.source==='平台内置'">
+                <t-button variant="text" theme="primary" size="small" aria-haspopup="menu" :disabled="sampleMode || row.source==='平台内置'">更多</t-button>
                 <template #dropdown><t-dropdown-menu><t-dropdown-item v-if="['已启用','已停用'].includes(row.status)" @click="pending={row,action:row.status==='已启用'?'disable':'enable'}">{{ row.status==='已启用'?'停用':'启用' }}</t-dropdown-item><t-dropdown-item @click="pending={row,action:'trash'}">移入回收站</t-dropdown-item></t-dropdown-menu></template>
               </t-dropdown>
             </template></div></template>

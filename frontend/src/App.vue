@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import {
   Avatar as TAvatar, ConfigProvider as TConfigProvider, Dropdown as TDropdown, Input as TInput,
-  MessagePlugin,
+  MessagePlugin, Tag as TTag,
 } from 'tdesign-vue-next'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import AppSidebar from './components/AppSidebar.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { currentUser, logout } from './api/auth'
+import { http, sampleMode } from './api/http'
 import {
   ChevronDownIcon, Desktop1Icon, HelpCircleIcon, LocationIcon, NotificationIcon, SearchIcon, TaskTimeIcon,
 } from 'tdesign-icons-vue-next'
@@ -24,6 +25,25 @@ onBeforeUnmount(() => desktop.removeEventListener('change', adaptSidebar))
 const search = ref('')
 const router = useRouter()
 const signingOut = ref(false)
+const recovered = ref(0)
+watch(currentUser, user => { if (!user) sampleMode.value = false })
+watch(sampleMode, (enabled, _, cleanup) => {
+  if (!enabled) return
+  const controller = new AbortController()
+  const timer = window.setInterval(async () => {
+    // 保留未提交的表单；关闭对话框或离开创建页后再切换。
+    if (document.hidden || route.name === 'component-create' ||
+        [...document.querySelectorAll('.t-dialog')].some(el => el.getClientRects().length)) return
+    try {
+      const { data } = await http.get('/_ready', { signal:controller.signal })
+      if (data.live && sampleMode.value) {
+        sampleMode.value = false
+        recovered.value++
+      }
+    } catch { /* 继续展示只读样例，下一轮再检查 */ }
+  }, 12000)
+  cleanup(() => { clearInterval(timer); controller.abort() })
+})
 async function signOut() {
   if (signingOut.value) return
   signingOut.value = true
@@ -59,6 +79,8 @@ const tools = [
     <div class="brand-lockup">
       <img class="brand-icon" src="./assets/shell/brand-icon.svg" alt="" />
       <span class="brand-wordmark"><img class="brand" src="./assets/shell/wordmark.png" alt="构序云" /></span>
+      <t-tag v-if="sampleMode" class="sample-mode" theme="warning" variant="light" size="small" role="status"
+        title="主服务暂时离线，当前显示只读演示数据。恢复连接后自动刷新。">只读样例</t-tag>
     </div>
     <div class="top-actions">
       <t-input v-if="['resources','monitor','catalog','chains'].includes(String(route.name))" v-model="search" class="global-search" :placeholder="route.name==='resources' ? '请输入搜索内容' : searchLabel()" clearable
@@ -81,7 +103,7 @@ const tools = [
     <t-config-provider :global-config="uiConfig">
       <RouterView v-slot="{ Component }">
         <!-- 同一业务模块内返回列表保留筛选、分页和滚动位置，切换模块后释放列表。 -->
-        <KeepAlive :key="route.path.split('/')[1]" include="ComponentCatalogView,ChainRepositoryView">
+        <KeepAlive :key="route.path.split('/')[1] + ':' + recovered" include="ComponentCatalogView,ChainRepositoryView">
           <component :is="Component" :key="route.path" ref="page" />
         </KeepAlive>
       </RouterView>

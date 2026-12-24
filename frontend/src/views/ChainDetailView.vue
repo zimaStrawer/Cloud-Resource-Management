@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sampleMode } from '../api/http'
 import {
   Alert as TAlert, Button as TButton, Dialog as TDialog, Empty as TEmpty, Form as TForm,
   FormItem as TFormItem, Input as TInput, InputNumber as TInputNumber, Link as TLink,
@@ -79,15 +80,15 @@ async function removeChain(){
       <DetailHeader v-if="detail || error" parent-label="链路仓库" :title="detail?.name ?? '链路详情'"
         :identifier="detail && 'ID：' + detail.identifier" @back="goBack">
         <template v-if="detail" #actions>
-          <t-button theme="primary" :disabled="detail.trashed" @click="deployOpen=true"><template #icon><SystemSumIcon /></template>立即部署</t-button>
-          <t-button variant="outline" :disabled="detail.trashed" @click="deleteOpen=true"><template #icon><Delete1Icon /></template>删除链路</t-button>
+          <t-button theme="primary" :disabled="sampleMode || detail.trashed" @click="deployOpen=true"><template #icon><SystemSumIcon /></template>立即部署</t-button>
+          <t-button variant="outline" :disabled="sampleMode || detail.trashed" @click="deleteOpen=true"><template #icon><Delete1Icon /></template>删除链路</t-button>
         </template>
       </DetailHeader>
       <t-alert v-if="error" theme="error" :message="error" class="detail-error"><template #operation><t-link @click="load">重试</t-link></template></t-alert>
       <template v-if="detail">
         <div class="detail-content">
           <section class="basic-info" aria-labelledby="basic-title">
-            <div class="section-heading"><h2 id="basic-title">基本信息</h2><t-button variant="text" shape="square" size="small" aria-label="编辑基本信息" :disabled="detail.trashed" @click="editBasic"><Edit2Icon size="16px" /></t-button></div>
+            <div class="section-heading"><h2 id="basic-title">基本信息</h2><t-button variant="text" shape="square" size="small" aria-label="编辑基本信息" :disabled="sampleMode || detail.trashed" @click="editBasic"><Edit2Icon size="16px" /></t-button></div>
             <div class="basic-grid">
               <dl><div><dt>公开范围</dt><dd>{{ detail.public?'公开':'私有' }}</dd></div><div><dt>自动重构</dt><dd>{{ detail.autoRebuild||0 }}</dd></div></dl>
               <dl><div><dt>创建时间</dt><dd>{{ detail.createdAt||'—' }}</dd></div><div><dt>更新时间</dt><dd>{{ detail.updatedAt||detail.updated }}</dd></div></dl>
@@ -106,7 +107,7 @@ async function removeChain(){
             <div class="topology-scroll">
               <div class="topology-canvas" :style="{minHeight:canvasHeight+'px'}">
                 <span class="topology-order">{{ visibleNodes.length ? '按节点顺序预览' : '暂无节点，点击编辑添加' }}</span>
-                <t-button class="topology-edit" size="small" variant="text" :disabled="detail.trashed" @click="editTopology"><template #icon><Edit2Icon /></template>编辑</t-button>
+                <t-button class="topology-edit" size="small" variant="text" :disabled="sampleMode || detail.trashed" @click="editTopology"><template #icon><Edit2Icon /></template>编辑</t-button>
                 <svg class="connections" width="994" :height="canvasHeight" aria-hidden="true">
                   <g v-for="node in visibleNodes" :key="node.index">
                     <path v-if="node.path" :d="node.path" fill="none" stroke="var(--td-brand-color)" stroke-width="1.5"/>

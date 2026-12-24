@@ -13,7 +13,36 @@ npx --yes wrangler@4.141.0 pages deploy dist --project-name gouxu-cloud --branch
 
 在 `frontend/` 下发布以便 Wrangler 同时打包 `functions/`。静态文件使用 Vue 的路由回退。`/api/*` 交给 Pages Function 处理。它只转发到绑定名为 `CLOUD_API` 的服务。没有绑定或上游不可用时返回 HTTP 503 和 JSON，登录暂不可用。不要将开发环境口令或服务令牌写进前端。
 
-C++ 进程使用 SQLite、本地文件和后台采样线程，需单独运行。选定主机后，可通过 [Cloudflare Tunnel 与 Workers VPC](https://developers.cloudflare.com/workers-vpc/get-started/) 接入仅监听回环地址的 C++ 进程。将网关 Worker 作为 [Pages 服务绑定](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings) 写入 `frontend/wrangler.jsonc`，再重新发布。网关需校验浏览器来源，确保转发后的 Origin 和 Host 匹配，保留请求体长度、登录 Cookie 和 SSE 流。公网演示使用独立数据目录、随机管理员密码、`CRM_SECURE_COOKIE=1` 和 `CRM_SEED_EXAMPLES=1`。
+## 线上演示与只读兜底
+
+Pages 通过 `CLOUD_API` 调用私有 Worker。浏览器使用独立的 `admin` 账号。D1 只保存登录会话凭据的摘要与过期时间，Cookie 有效期为 8 小时。站点管理员密码保存在本机 `~/Library/Application Support/GouxuCloud/admin-password.txt`，不使用本地开发口令。不要把这个目录提交到仓库。
+
+Mac 用户登录后，launchd 启动独立的 C++ 服务及连接器。C++ 监听 `127.0.0.1:18746`，SQLite、上报历史和上传镜像保存在上述目录的 `data/` 中。连接器通过加密 WebSocket 主动连到站点的 `/api/_mac`，由 Durable Object 维护连接。连接器只处理列出的业务请求，不能指定其他主机、端口或转发浏览器凭据。前端镜像上传在 Pages 入口限制为 100 MiB。
+
+Mac 休眠、关机、退出登录或断网时，Cloudflare 上的登录仍可用。只读数据只取自仓库的 `backend/seed/`，不会包含在线演示的修改和上传文件。真实主机指标显示离线。网页显示「只读样例」时每 12 秒检查连接，恢复后重新加载当前页面的数据。创建表单和已打开的对话框会延后切换，避免丢失未提交的输入。未确认的写入不会自动重发，请在恢复后核对结果。此机制依赖浏览器能访问 Cloudflare，不提供浏览器本身断网时的离线访问。
+
+### 更新 Mac 与 Worker
+
+在已配置的 Mac 上使用原 macOS 账号和原 Cloudflare 账号，从仓库根目录运行。需要 Node.js 22 及以上、Python 3.9 及以上和 README 中列出的后端依赖。安装脚本保留已有数据和凭据。只改网页时执行上面的 Pages 发布步骤即可。
+
+```sh
+python3 deploy/mac/install.py
+npx --yes wrangler@4.141.0 d1 execute gouxu-cloud-sessions --remote --config deploy/edge/wrangler.jsonc --file deploy/edge/schema.sql
+python3 deploy/mac/publish.py
+```
+
+首次迁移到其他 Cloudflare 账号时，需要先创建 D1 并更新绑定 ID，核对 Worker 的站点地址、Mac 连接器地址和 Pages 服务绑定。重新生成站点密码后要重新发布 Worker 以及清空 D1 的 `sessions` 表以注销已有会话。线上数据另行备份，替换 Mac 前先停旧连接器，以免多台机器争用同一连接。
+
+以下命令查看状态、重启服务和重新建立连接。
+
+```sh
+launchctl print "gui/$(id -u)/com.gouxu.cloud.api"
+launchctl print "gui/$(id -u)/com.gouxu.cloud.connector"
+launchctl kickstart -k "gui/$(id -u)/com.gouxu.cloud.api"
+launchctl kickstart -k "gui/$(id -u)/com.gouxu.cloud.connector"
+```
+
+维护窗口内运行 `node frontend/tests/cloud-failover.mjs --test-outage` 可短暂断开线上连接器，验证样例登录、拒绝写入、详情页显示和自动恢复。若测试进程被外部强制结束且连接器没有加载，可执行 `launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.gouxu.cloud.connector.plist"`。
 
 接入后检查 `GET /api/auth/session` 未登录时返回 200 和 `{"user":null}`，未登录访问 `/api/chassis` 返回 401。再验证登录、机箱实时更新、详情页刷新与退出。单独的登录页 HTTP 200 只证明静态站可访问。
 
