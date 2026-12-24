@@ -1,6 +1,25 @@
-# 构序云部署建议
+# 构序云部署
 
-第一版建议用一台 Linux 云主机、一个 HTTPS 域名。前后端分别构建、发布和回滚。浏览器只访问一个域名，沿用当前的 `/api` 请求和登录 Cookie。本文为上线规划，尚未配置线上主机或域名。
+## Cloudflare Pages
+
+[构序云登录页](https://gouxu-cloud.pages.dev/login) 使用 Cloudflare Pages 的 `gouxu-cloud` 项目。前后端源码在同一个 GitHub 私有仓库。前端采用直接上传，推送 Git 提交不会自动更新线上版本。重新发布时，在已登录 Cloudflare 的终端从仓库根目录执行以下命令。
+
+```sh
+cd frontend
+npm ci
+npm run build
+npx --yes wrangler@4.141.0 pages deploy dist --project-name gouxu-cloud --branch main --commit-hash "$(git rev-parse HEAD)"
+```
+
+在 `frontend/` 下发布以便 Wrangler 同时打包 `functions/`。静态文件使用 Vue 的路由回退。`/api/*` 交给 Pages Function 处理。它只转发到绑定名为 `CLOUD_API` 的服务。没有绑定或上游不可用时返回 HTTP 503 和 JSON，登录暂不可用。不要将开发环境口令或服务令牌写进前端。
+
+C++ 进程使用 SQLite、本地文件和后台采样线程，需单独运行。选定主机后，可通过 [Cloudflare Tunnel 与 Workers VPC](https://developers.cloudflare.com/workers-vpc/get-started/) 接入仅监听回环地址的 C++ 进程。将网关 Worker 作为 [Pages 服务绑定](https://developers.cloudflare.com/pages/functions/bindings/#service-bindings) 写入 `frontend/wrangler.jsonc`，再重新发布。网关需校验浏览器来源，确保转发后的 Origin 和 Host 匹配，保留请求体长度、登录 Cookie 和 SSE 流。公网演示使用独立数据目录、随机管理员密码、`CRM_SECURE_COOKIE=1` 和 `CRM_SEED_EXAMPLES=1`。
+
+接入后检查 `GET /api/auth/session` 未登录时返回 200 和 `{"user":null}`，未登录访问 `/api/chassis` 返回 401。再验证登录、机箱实时更新、详情页刷新与退出。单独的登录页 HTTP 200 只证明静态站可访问。
+
+## 自管 Linux 服务器方案
+
+前后端分别构建、发布和回滚。浏览器只访问一个域名，沿用当前的 `/api` 请求和登录 Cookie。
 
 ```text
 浏览器 → https://cloud.example.com → Nginx
