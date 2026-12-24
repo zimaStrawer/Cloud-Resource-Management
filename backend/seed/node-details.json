@@ -1,0 +1,33 @@
+{
+  "通用计算型": {
+    "processor": "x86_64",
+    "os": "Ubuntu Server 22.04 LTS",
+    "accelerator": "无",
+    "hardware": "512GB 系统盘 · 双千兆网络 · 固件 v2.3.1"
+  },
+  "异构加速型": {
+    "processor": "x86_64",
+    "os": "Ubuntu Server 24.04 LTS",
+    "accelerator": "GPU ×1 · 24GB",
+    "hardware": "1TB 系统盘 · 双万兆网络 · 固件 v3.0.2"
+  },
+  "高速互联型": {
+    "processor": "x86_64",
+    "os": "Rocky Linux 9",
+    "accelerator": "RDMA 网卡 ×2",
+    "hardware": "512GB 系统盘 · 100GbE 网络 · 固件 v2.4.1"
+  },
+  "网络通信型": {
+    "processor": "ARM64",
+    "os": "EdgeOS 3.2 LTS",
+    "accelerator": "DPU ×1",
+    "hardware": "256GB 系统盘 · 双万兆网络 · 固件 v2.2.0"
+  },
+  "CH-04-02": {
+    "identifier": "vibration-feature-extractor",
+    "processor": "ARM64 · 32核",
+    "os": "EdgeOS 3.2 LTS",
+    "accelerator": "NPU ×1 · 16GB",
+    "hardware": "64GB 内存 · 256GB 系统盘 · 双千兆网络 · 固件 v2.1.3"
+  }
+}
