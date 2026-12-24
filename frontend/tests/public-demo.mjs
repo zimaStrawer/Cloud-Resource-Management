@@ -54,7 +54,7 @@ async function checkLogin(path, viewport) {
     await page.getByRole('button',{name:'新建组件',exact:true}).click()
     await page.waitForURL('/components/new')
     await page.waitForSelector('.create-form')
-    await page.waitForSelector('.create-footer button:not(:disabled):has-text("保存草稿")')
+    await page.getByRole('button',{name:'保存草稿',exact:true}).click({trial:true})
     assert.ok(await page.getByRole('button',{name:'注册组件'}).isEnabled())
     await page.goto('/chains/chain-2')
     await page.locator('.topology-node').first().waitFor()

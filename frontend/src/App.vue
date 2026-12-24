@@ -26,19 +26,27 @@ const search = ref('')
 const router = useRouter()
 const signingOut = ref(false)
 const recovered = ref(0)
+const page = ref<{
+  searchChassis?: (term:string)=>void
+  searchGlobal?: (term:string)=>void
+  reloadAfterReconnect?: () => Promise<void>
+  keyword?: string
+}>()
+const recoveryBlocked = () => document.hidden ||
+  [...document.querySelectorAll('.t-dialog')].some(el => el.getClientRects().length)
 watch(currentUser, () => { sampleMode.value = false })
 watch([sampleMode, currentUser], ([enabled, user], _, cleanup) => {
   if (!enabled || !user) return
   const controller = new AbortController()
   const timer = window.setInterval(async () => {
-    // 保留未提交的表单；关闭对话框或离开创建页后再切换。
-    if (document.hidden || route.name === 'component-create' ||
-        [...document.querySelectorAll('.t-dialog')].some(el => el.getClientRects().length)) return
+    if (recoveryBlocked()) return
     try {
       const { data } = await http.get('/_ready', { signal:controller.signal })
-      if (data.live && sampleMode.value) {
+      if (data.live && sampleMode.value && !recoveryBlocked()) {
         sampleMode.value = false
-        recovered.value++
+        // 创建页只刷新分类和设备列表，保留未提交的表单和文件。
+        if (page.value?.reloadAfterReconnect) await page.value.reloadAfterReconnect()
+        else recovered.value++
       }
     } catch { /* 继续展示只读样例，下一轮再检查 */ }
   }, 12000)
@@ -53,7 +61,6 @@ async function signOut() {
   } catch { void MessagePlugin.error('退出失败，请检查网络后重试') }
   finally { signingOut.value = false }
 }
-const page = ref<{ searchChassis?: (term:string)=>void; searchGlobal?: (term:string)=>void; keyword?:string }>()
 function searchLabel() {
   return route.name === 'catalog' ? '搜索组件' : route.name === 'chains' ? '搜索链路' : route.name==='monitor' ? '搜索主机' : '搜索机箱号'
 }

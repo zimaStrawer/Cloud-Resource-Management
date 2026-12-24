@@ -95,11 +95,17 @@ const generatedIdentifier = computed(() => {
 async function loadCategories() {
   loading.value=true;loadError.value=''
   try {
-    const [catalog,deviceList]=await Promise.all([getCatalog(controller.signal),getDevices(controller.signal)])
+    const options = () => Promise.all([getCatalog(controller.signal),getDevices(controller.signal)])
+    const [catalog,deviceList] = await options().catch(e => {
+      // 仅重试读取表单选项。提交和上传都必须由用户主动发起。
+      if (controller.signal.aborted || !isAxiosError(e) || (e.response && e.response.status < 500)) throw e
+      return options()
+    })
     categories.value=catalog.categories;devices.value=deviceList
   } catch { if (!controller.signal.aborted) loadError.value='组件分类或设备库加载失败' }
   finally { loading.value=false }
 }
+defineExpose({reloadAfterReconnect:loadCategories})
 void loadCategories()
 function back() {
   const previous=router.options.history.state.back
@@ -147,7 +153,7 @@ function validate(mode:'draft'|'register') {
 }
 async function submit(mode:'draft'|'register') {
   // 注册按钮一次提交组件级信息与版本级配置；本地镜像先上传取得引用，保存草稿允许暂缺镜像与配额。
-  if (saving.value || loading.value || loadError.value) return
+  if (sampleMode.value || saving.value || loading.value || loadError.value) return
   const issue=validate(mode)
   error.value=issue?.message ?? ''
   if (issue) {

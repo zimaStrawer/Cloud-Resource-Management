@@ -483,7 +483,20 @@ try {
   await text('操作记录').click()
   await page.getByText(/激活版本 v1/).first().waitFor()
 
+  // 模拟创建页初次载入时主服务断开，恢复后保留输入且不自动提交。
+  await page.route('**/api/_ready', route=>route.fulfill({json:{live:true}}),{times:1})
+  await page.route('**/api/devices', async route=>{
+    const response = await route.fetch()
+    await route.fulfill({response,headers:{...response.headers(),'x-gouxu-mode':'sample'}})
+  },{times:1})
   await page.goto('/components/new')
+  await visible('.sample-mode')
+  assert.ok(await button('保存草稿').isDisabled())
+  await page.locator('.name-pair input').first().fill('重连测试')
+  await page.locator('.sample-mode').waitFor({state:'hidden',timeout:20000})
+  await button('保存草稿').click({trial:true})
+  assert.equal(await page.locator('.name-pair input').first().inputValue(),'重连测试')
+  await page.locator('.name-pair input').first().fill('')
   await button('保存草稿').click()
   await visible('[role=alert]')
   assert.equal(await page.locator('.name-pair input').first().evaluate(el=>document.activeElement===el),true)
