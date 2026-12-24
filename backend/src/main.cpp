@@ -8,6 +8,16 @@
 
 namespace cloud {
 constexpr size_t uploadLimit = 512ULL * 1024 * 1024;
+// The connector sets this only for a verified shared session. The fixed actor
+// distinguishes public changes from the owner's without accepting a user name.
+bool sharedAdmin(const Request& req) {
+    return req.get_header_value("X-Gouxu-Shared-Admin") == "1";
+}
+
+string actor(const Request& req, const Auth& auth) {
+    return sharedAdmin(req) ? "共享管理员" : auth.user;
+}
+
 void reply(Response& res, const Json& data, int status = 200) {
     res.status = status;
     res.set_content(data.dump(),"application/json; charset=utf-8");
@@ -28,6 +38,16 @@ void upload(Store& db, const Request& req, Response& res, const httplib::Content
     check(name.size() <= 255 && name.find('\0')==string::npos && name.find_first_of("/\\\r\n")==string::npos &&
           std::regex_match(name,std::regex(".+\\.(tar|tar\\.gz|tgz)",std::regex::icase)),
           "仅支持 tar / tar.gz / tgz 镜像包");
+    if (sharedAdmin(req)) {
+        // The connector serializes image uploads. Bound disk use for the public site.
+        constexpr uintmax_t quota = 1024ULL * 1024 * 1024;
+        auto bytes = req.get_header_value_u64("Content-Length");
+        check(bytes > 0 && bytes <= 100ULL * 1024 * 1024,"共享镜像大小上限为 100 MiB",413);
+        for (const auto& entry : fs::directory_iterator(db.directory / "images")) {
+            if (entry.is_regular_file()) bytes += entry.file_size();
+            check(bytes <= quota,"共享镜像空间已满，请使用镜像仓库地址",507);
+        }
+    }
     // 文件以随机键流式落盘。原始文件名只出现在引用中，永远不拼接到文件路径。
     auto key = randomHex();
     auto path = db.directory / "images" / key;
@@ -112,6 +132,10 @@ void routes(httplib::Server& api, Store& db, Auth& auth) {
         bool login = req.method=="POST" && req.path=="/api/auth/login";
         bool session = req.method=="GET" && req.path=="/api/auth/session";
         if (!login && !session && !auth.valid(req)) reply(res,{{"message","请重新登录"}},401);
+        else if (sharedAdmin(req) && (req.path=="/api/nodes/local/diagnostics" ||
+                 ((req.path=="/api/chassis" || req.path=="/api/chassis/stream") &&
+                  req.get_param_value("scope")=="host")))
+            reply(res,{{"message","共享管理员无法查看主机实测数据"}},403);
         else if (write && req.has_header("Origin") &&
                  req.get_header_value("Origin")!="http://"+req.get_header_value("Host") &&
                  req.get_header_value("Origin")!="https://"+req.get_header_value("Host"))
@@ -153,7 +177,7 @@ void routes(httplib::Server& api, Store& db, Auth& auth) {
     api.Post("/api/nodes/([^/]+)/telemetry",handle([&](const Request& req,const Json& data){
         return reportNode(db,req.matches[1],data);
     }));
-    api.Post("/api/nodes/power",handle([&](auto&,auto& data){return power(db,data,auth.user);}));
+    api.Post("/api/nodes/power",handle([&](auto& req,auto& data){return power(db,data,actor(req,auth));}));
     api.Get("/api/devices",handle([&](auto&,auto&){return db.devices;}));
     api.Get("/api/components",handle([&](auto&,auto&){return catalog(db);}));
     api.Get("/api/components/([^/]+)",handle([&](auto& req,auto&){
@@ -161,10 +185,10 @@ void routes(httplib::Server& api, Store& db, Auth& auth) {
         item["categoryPath"] = categoryPath(db,item.at("category"));
         return item;
     }));
-    api.Post("/api/components",handle([&](auto&,auto& data){return createComponent(db,data,auth.user);}));
+    api.Post("/api/components",handle([&](auto& req,auto& data){return createComponent(db,data,actor(req,auth));}));
     auto component = [&](string op) {
         return handle([&,op](const Request& req,const Json& data) {
-            return changeComponent(db,req.matches[1],op,req.matches[2],data,auth.user);
+            return changeComponent(db,req.matches[1],op,req.matches[2],data,actor(req,auth));
         });
     };
     api.Patch("/api/components/([^/]+)",component("basic"));
@@ -174,12 +198,12 @@ void routes(httplib::Server& api, Store& db, Auth& auth) {
     api.Post("/api/components/([^/]+)/versions/([^/]+)/activate",component("activate"));
     api.Get("/api/chains",handle([&](auto&,auto&){return listChains(db);}));
     api.Get("/api/chains/([^/]+)",handle([&](auto& req,auto&){return db.get("chains",req.matches[1]);}));
-    api.Post("/api/chains",handle([&](auto&,auto& data){return saveChain(db,"",false,data,auth.user);}));
+    api.Post("/api/chains",handle([&](auto& req,auto& data){return saveChain(db,"",false,data,actor(req,auth));}));
     api.Patch("/api/chains/([^/]+)",handle([&](auto& req,auto& data){
-        return saveChain(db,req.matches[1],false,data,auth.user);
+        return saveChain(db,req.matches[1],false,data,actor(req,auth));
     }));
     api.Post("/api/chains/([^/]+)/action",handle([&](auto& req,auto& data){
-        return saveChain(db,req.matches[1],true,data,auth.user);
+        return saveChain(db,req.matches[1],true,data,actor(req,auth));
     }));
 }
 }

@@ -29,7 +29,8 @@ export class MacService extends DurableObject {
     const upload = url.pathname === '/api/component-images'
     pending.timer = setTimeout(() => this.end(id), upload ? 105000 : request.method === 'GET' ? 3500 : 6000)
     try {
-      const message = { id, method: request.method, path: url.pathname + url.search }
+      const message = { id, method: request.method, path: url.pathname + url.search,
+        sharedAdmin:request.headers.get('X-Gouxu-Shared-Admin') === '1' }
       if (upload) {
         message.name = request.headers.get('X-File-Name')
         message.size = Number(request.headers.get('Content-Length'))

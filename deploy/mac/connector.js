@@ -49,6 +49,7 @@ async function run(task) {
       return send({id,status:403,body:'{"message":"操作不可用"}'})
     }
     const headers = { 'Content-Type':'application/json' }
+    if (task.sharedAdmin) headers['X-Gouxu-Shared-Admin'] = '1'
     if (name) {
       headers['Content-Type'] = 'application/octet-stream'
       headers['X-File-Name'] = name

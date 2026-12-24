@@ -13,13 +13,15 @@ npx --yes wrangler@4.141.0 pages deploy dist --project-name gouxu-cloud --branch
 
 在 `frontend/` 下发布以便 Wrangler 同时打包 `functions/`。静态文件使用 Vue 的路由回退。`/api/*` 交给 Pages Function 处理。它只转发到绑定名为 `CLOUD_API` 的服务。没有绑定或上游不可用时返回 HTTP 503 和 JSON，登录暂不可用。不要将开发环境口令或服务令牌写进前端。
 
-## 线上演示与只读兜底
+## 共享管理员与离线兜底
 
-[分享登录页](https://gouxu-cloud.pages.dev/login) 默认预填公开的 `demo` / `demo123`。访客点击「登录」即可浏览仓库样例。演示会话始终只读，Worker 不会把业务请求转到 Mac。退出后重新预填，已有的管理员账号记忆保持不变。分享配置在 `frontend/src/api/public-demo.json`，仅可放公开信息。修改后需要同步发布 Worker 和 Pages。
+[统一登录页](https://gouxu-cloud.pages.dev/login) 和旧的 `/login?admin=1` 链接都预填共享管理员。打开网站的任何人都可以登录，创建、修改、删除和恢复同一份业务库中的可编辑组件及链路，也可以操作模拟节点。保存后，其他人刷新即可看到结果。操作记录统一标记为「共享管理员」，无法区分具体访客。请勿在共享站点填写敏感信息、私有仓库凭据或上传机密文件。原只读账号已停用，旧页面刷新后需要重新点击登录。
 
-点击「切换账号」或打开[管理员入口](https://gouxu-cloud.pages.dev/login?admin=1) 可手动登录 `admin`。已登录的访客需要先退出。站点管理员密码保存在本机 `~/Library/Application Support/GouxuCloud/admin-password.txt`，不使用本地开发口令。不要把这个目录提交到仓库。
+共享账号配置 `frontend/src/api/shared-admin.json` 随网页公开。Worker 校验会话并向连接器标明共享身份，私有主机监控仍只对站主开放。点击「切换账号」或打开[手动登录页](https://gouxu-cloud.pages.dev/login?manual=1) 可使用个人 `admin` 账户。已登录时先退出。站主密码保存在 `~/Library/Application Support/GouxuCloud/admin-password.txt`，不要把这个目录提交到仓库。
 
-Pages 通过 `CLOUD_API` 调用私有 Worker。D1 只保存登录会话凭据的摘要与过期时间，Cookie 有效期为 8 小时。发布后执行 `node frontend/tests/public-demo.mjs` 验证分享登录，无须管理员密码或中断连接器。
+共享登录与写操作分别按来源 IP 限流，每分钟各 60 次。共享上传受 100 MiB 单文件和 1 GiB 镜像目录总量限制。关闭公开写入时，将 `deploy/edge/wrangler.jsonc` 的 `SHARED_ADMIN_ENABLED` 设为 `"0"` 并重新发布 Worker，已有共享会话也将无法访问。更新共享账号配置时需先发布 Worker 再发布 Pages。
+
+Pages 通过 `CLOUD_API` 调用私有 Worker。D1 只保存登录会话凭据的摘要与过期时间，Cookie 有效期为 8 小时。发布后执行 `node frontend/tests/public-demo.mjs` 验证共享登录、创建入口和主机隔离。测试不修改业务数据。
 
 Mac 用户登录后，launchd 启动独立的 C++ 服务及连接器。C++ 监听 `127.0.0.1:18746`，SQLite、上报历史和上传镜像保存在上述目录的 `data/` 中。连接器通过加密 WebSocket 主动连到站点的 `/api/_mac`，由 Durable Object 维护连接。连接器只处理列出的业务请求，不能指定其他主机、端口或转发浏览器凭据。前端镜像上传在 Pages 入口限制为 100 MiB。
 

@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { LockOnIcon, UserIcon } from 'tdesign-icons-vue-next'
 import { login, sessionUnavailable } from '../api/auth'
-import publicDemo from '../api/public-demo.json'
+import sharedAdmin from '../api/shared-admin.json'
 import { destination } from '../router'
 
 // Input 的 id 默认落在外层 div，将表单 label 关联到实际输入框。
@@ -19,13 +19,13 @@ function vControlId(element: HTMLElement, { value }: {value: string}) {
 const route = useRoute()
 const router = useRouter()
 const accountKey = 'crm.savedAccount'
-// 分享站点只预填公开的只读账号。本地联合开发的口令仅在回环地址使用。
+// 分享站点只预填共享业务账号。本地联合开发的口令仅在回环地址使用。
 const sharedSite = location.origin === 'https://gouxu-cloud.pages.dev'
-const guestLogin = sharedSite && route.query.admin !== '1'
+const sharedLogin = sharedSite && route.query.manual !== '1'
 const localPassword = import.meta.env.DEV && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
   ? import.meta.env.CRM_LOCAL_DEMO_PASSWORD || '' : ''
-const form = reactive(guestLogin ? { ...publicDemo } : { username: localPassword ? 'admin' : '', password: localPassword })
-const manualLogin = !guestLogin && !localPassword
+const form = reactive(sharedLogin ? { ...sharedAdmin } : { username: localPassword ? 'admin' : '', password: localPassword })
+const manualLogin = !sharedLogin && !localPassword
 if (manualLogin) {
   try { form.username = localStorage.getItem(accountKey) || '' } catch { /* 隐私模式下可照常登录 */ }
 }
@@ -67,24 +67,24 @@ const submit: FormProps['onSubmit'] = async ({ validateResult }) => {
         <h1 id="login-title">账号登录</h1>
         <t-form :data="form" :rules="rules" label-align="top" :required-mark="false" @submit="submit">
           <t-form-item label="账号" name="username" for="account">
-            <t-input v-control-id="'account'" v-model="form.username" name="username" :autocomplete="guestLogin ? 'off' : 'username'"
-              placeholder="请输入账号" size="large" :readonly="guestLogin" :clearable="!guestLogin" @change="error = ''">
+            <t-input v-control-id="'account'" v-model="form.username" name="username" :autocomplete="sharedLogin ? 'off' : 'username'"
+              placeholder="请输入账号" size="large" :readonly="sharedLogin" :clearable="!sharedLogin" @change="error = ''">
               <template #prefix-icon><UserIcon /></template>
             </t-input>
           </t-form-item>
           <t-form-item label="密码" name="password" for="password">
-            <t-input v-control-id="'password'" v-model="form.password" name="password" type="password" :readonly="guestLogin"
-              :autocomplete="guestLogin ? 'off' : 'current-password'"
+            <t-input v-control-id="'password'" v-model="form.password" name="password" type="password" :readonly="sharedLogin"
+              :autocomplete="sharedLogin ? 'off' : 'current-password'"
               placeholder="请输入密码" size="large" @change="error = ''">
               <template #prefix-icon><LockOnIcon /></template>
             </t-input>
           </t-form-item>
           <div class="login-options">
-            <span v-if="guestLogin" class="muted">只读演示账号已预填，可直接登录</span>
+            <span v-if="sharedLogin" class="muted">共享管理员已预填，修改对所有人可见</span>
             <span v-else-if="localPassword" class="muted">本地演示账号已预填，可直接登录</span>
             <t-checkbox v-else v-model="remember">记住账号</t-checkbox>
-            <RouterLink v-if="sharedSite" :to="{ name:'login', query:{ ...route.query, admin:guestLogin ? '1' : undefined } }">
-              {{ guestLogin ? '切换账号' : '使用演示账号' }}
+            <RouterLink v-if="sharedSite" :to="{ name:'login', query:{ ...route.query, manual:sharedLogin ? '1' : undefined } }">
+              {{ sharedLogin ? '切换账号' : '使用共享管理员' }}
             </RouterLink>
           </div>
           <div class="login-error" role="alert">{{ error }}</div>

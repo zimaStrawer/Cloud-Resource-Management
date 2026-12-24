@@ -294,6 +294,29 @@ class ApiTests(ApiServer):
         self.call("POST","/auth/logout",{})
         self.assertEqual(response.readline(),b"")
 
+    def test_shared_admin(self):
+        headers = {"X-Gouxu-Shared-Admin":"1"}
+        self.call("GET", "/components", expected=401, Cookie="", **headers)
+        for path in ("/chassis?scope=host", "/nodes/local/diagnostics", "/chassis/stream?scope=host"):
+            self.call("GET", path, expected=403, **headers)
+        self.assertTrue(self.call("GET", "/chassis", **headers)["canSimulate"])
+        data = self.call("GET", "/components/cmp-1", **headers)
+        data.update(identifier="shared-test", name="共享测试")
+        draft = {"mode":"draft", "component":data, "version":dict(data["versions"][0], image="")}
+        path = "/components/" + self.call("POST", "/components", draft, **headers)["id"]
+        self.assertEqual(self.call("GET", path)["owner"], "共享管理员")
+        self.call("PATCH", path, dict(data, name="管理员更新"))
+        self.assertEqual(self.call("GET", path, **headers)["updatedBy"], "ZimaStraw")
+        self.call("POST", path+"/action", {"action":"trash"}, **headers)
+        item = self.call("GET", path)
+        self.assertTrue(item["trashed"])
+        self.assertEqual(item["events"][0]["operator"], "共享管理员")
+        upload = {**headers,"Content-Type":"application/octet-stream","X-File-Name":"shared.tar"}
+        self.call("POST", "/component-images", b"example", **upload)
+        with (self.dir/"images"/"reserved").open("wb") as f:
+            f.truncate(1024**3)
+        self.call("POST", "/component-images", b"over-quota", 507, **upload)
+
     def test_components(self):
         self.assertEqual(len(self.call("GET", "/devices")), 201)
         catalog = self.call("GET", "/components")

@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import { http } from './http'
 
-interface User { username: string; displayName: string; demo?: boolean }
+interface User { username: string; displayName: string; sharedAdmin?: boolean }
 export const currentUser = shallowRef<User | null>()
 export const sessionUnavailable = shallowRef(false)
 

@@ -1,9 +1,9 @@
 import { sample } from './sample.js'
-import demoLogin from '../../frontend/src/api/public-demo.json' with {type:'json'}
+import sharedLogin from '../../frontend/src/api/shared-admin.json' with {type:'json'}
 export { MacService } from './bridge.js'
 
 const user = {username:'admin',displayName:'ZimaStraw'}
-const guest = {username:demoLogin.username,displayName:'演示访客',demo:true}
+const sharedAdmin = {username:sharedLogin.username,displayName:'共享管理员',sharedAdmin:true}
 const age = 8 * 60 * 60
 const cookie = (value,seconds) => 'crm_web=' + value + '; Path=/api; Max-Age=' + seconds + '; Secure; HttpOnly; SameSite=Lax'
 const json = (data,status=200,extra={}) => Response.json(data,{status,headers:{'Cache-Control':'no-store',...extra}})
@@ -39,46 +39,58 @@ async function serve(request,env) {
     if (!upload && (size > 1048576 || (request.body && !size))) return error('请求长度无效',413)
   }
   const db = env.SESSIONS
-  // The full token, including the demo prefix, must match the stored session digest.
-  const token = headers.get('Cookie')?.match(/(?:^|;\s*)crm_web=((?:demo\.)?[a-f0-9-]{36})(?:;|$)/)?.[1]
+  // Hash the complete token. Old read-only demo sessions must sign in again.
+  const token = headers.get('Cookie')?.match(/(?:^|;\s*)crm_web=((?:shared\.)?[a-f0-9-]{36})(?:;|$)/)?.[1]
   const key = token && await digest(token)
+  const ip = headers.get('CF-Connecting-IP') || 'unknown'
+  const sharing = env.SHARED_ADMIN_ENABLED === '1'
   if (path === '/api/auth/login' && method === 'POST') {
     const body = await request.json().catch(()=>null)
-    const demo = body?.username === demoLogin.username && body.password === demoLogin.password
-    const ip = headers.get('CF-Connecting-IP') || 'unknown'
-    const limit = await env.LOGIN_LIMIT.limit({key:demo ? 'demo:'+ip : ip})
+    const shared = sharing && body?.username === sharedLogin.username && body.password === sharedLogin.password
+    const limit = shared ? await env.SHARED_LIMIT.limit({key:'login:'+ip}) : await env.LOGIN_LIMIT.limit({key:ip})
     if (!limit.success) return error('尝试次数过多，请稍后再登录',429)
-    if (!demo && (body?.username !== user.username || !await matches(body.password,env.ADMIN_PASSWORD))) {
+    if (!shared && (body?.username !== user.username || !await matches(body.password,env.ADMIN_PASSWORD))) {
       return error('账号或密码错误',401)
     }
-    const id = (demo ? 'demo.' : '') + crypto.randomUUID()
+    const id = (shared ? 'shared.' : '') + crypto.randomUUID()
     await db.batch([
       db.prepare('DELETE FROM sessions WHERE expires<=? OR id=?').bind(Date.now(),key || null),
       db.prepare('INSERT INTO sessions (id,expires) VALUES (?,?)').bind(await digest(id),Date.now()+age*1000),
     ])
-    return json(demo ? guest : user,200,{'Set-Cookie':cookie(id,age)})
+    return json(shared ? sharedAdmin : user,200,{'Set-Cookie':cookie(id,age)})
   }
   if (path === '/api/auth/logout' && method === 'POST') {
     if (key) await db.prepare('DELETE FROM sessions WHERE id=?').bind(key).run()
     return json({ok:true},200,{'Set-Cookie':cookie('',0)})
   }
-  const active = key && await db.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>?').bind(key,Date.now()).first()
-  const demo = token?.startsWith('demo.')
-  if (path === '/api/auth/session' && method === 'GET') return json({user:active ? (demo ? guest : user) : null})
+  const shared = token?.startsWith('shared.')
+  const active = key && (!shared || sharing) &&
+    await db.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>?').bind(key,Date.now()).first()
+  if (path === '/api/auth/session' && method === 'GET') return json({user:active ? (shared ? sharedAdmin : user) : null})
   if (!active) return error('请重新登录',401)
 
   const probe = path === '/api/_ready' && method === 'GET'
-  // Public sessions never reach the Mac, even without the UI's read-only header.
-  if (demo) {
-    if (write) return error('演示账号仅可查看样例数据',403)
-    if (probe) return json({live:false})
-    return sampleResponse(url)
-  }
   const readOnly = headers.get('X-Gouxu-Read-Only') === '1'
   if (readOnly && write) return error('当前为只读样例，暂时无法保存',409)
+  if (shared) {
+    // Only the owner's session sees the Mac. A hidden host is not a service outage.
+    if (path === '/api/nodes/local/diagnostics' ||
+        (path === '/api/chassis' && url.searchParams.get('scope') === 'host')) {
+      return json(sample(url),200,{'X-Gouxu-Mode':'restricted'})
+    }
+    if (write && !(await env.SHARED_LIMIT.limit({key:'write:'+ip})).success) {
+      return error('操作过于频繁，请稍后再试',429)
+    }
+  }
   let response
   try {
-    if (probe || !readOnly) response = await mac.fetch(probe ? new URL('/api/auth/session',env.SITE).href : request)
+    if (probe) response = await mac.fetch(new URL('/api/auth/session',env.SITE).href)
+    else if (!readOnly) {
+      // The bridge only uses the role determined by the verified session.
+      const upstream = new Request(request)
+      upstream.headers.set('X-Gouxu-Shared-Admin',shared ? '1' : '0')
+      response = await mac.fetch(upstream)
+    }
   } catch { /* the connector may be reconnecting */ }
   if (probe) return json({live:!!response?.ok})
   if (response && response.status !== 503) {

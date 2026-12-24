@@ -305,7 +305,7 @@ function visibilityChanged() {
 }
 onMounted(() => {
   void load()
-  if (currentUser.value?.demo) return
+  if (live.value && currentUser.value?.sharedAdmin) return
   timer = window.setInterval(refreshLive,3000)
   document.addEventListener('visibilitychange',visibilityChanged)
 })
@@ -320,8 +320,8 @@ onBeforeUnmount(() => {
 
 <template>
   <h1 class="resource-title">{{ live ? '主机监控' : '节点资源' }}
-    <span v-if="live && currentUser?.demo" class="sample-clock">
-      演示账号不显示主机实测数据
+    <span v-if="live && currentUser?.sharedAdmin" class="sample-clock">
+      共享管理员不显示主机实测数据
       <t-link theme="primary" @click="router.push('/')">返回机箱列表</t-link>
     </span>
     <span v-else-if="live" class="sample-clock" :class="{ interrupted: stale || !page?.summary.online }">
