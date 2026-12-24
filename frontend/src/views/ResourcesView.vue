@@ -11,6 +11,7 @@ import {
   AdjustmentIcon, CaretDownSmallIcon, CaretRightSmallIcon, CaretUpSmallIcon, CelsiusIcon, ChevronRightIcon, DashboardIcon, RefreshIcon, ReplayIcon, SearchIcon
 } from 'tdesign-icons-vue-next'
 import { getResources, changePower, resourceStreamUrl } from '../api/resources'
+import { currentUser } from '../api/auth'
 import { canPower, boardKinds, type Board, type Chassis, type PowerAction, type ResourcePage, type ResourceQuery } from '../api/types'
 import SlotStrip from '../components/SlotStrip.vue'
 import BoardTable from '../components/BoardTable.vue'
@@ -304,6 +305,7 @@ function visibilityChanged() {
 }
 onMounted(() => {
   void load()
+  if (currentUser.value?.demo) return
   timer = window.setInterval(refreshLive,3000)
   document.addEventListener('visibilitychange',visibilityChanged)
 })
@@ -318,7 +320,11 @@ onBeforeUnmount(() => {
 
 <template>
   <h1 class="resource-title">{{ live ? '主机监控' : '节点资源' }}
-    <span v-if="live" class="sample-clock" :class="{ interrupted: stale || !page?.summary.online }">
+    <span v-if="live && currentUser?.demo" class="sample-clock">
+      演示账号不显示主机实测数据
+      <t-link theme="primary" @click="router.push('/')">返回机箱列表</t-link>
+    </span>
+    <span v-else-if="live" class="sample-clock" :class="{ interrupted: stale || !page?.summary.online }">
       {{ stale ? '连接中断，保留上次读数' : page?.summary.online ? '后端主机实测 · 每 3 秒刷新' : '采集中断' }}
       <time :data-at="page?.observedAt">{{ sampleTime }}</time>
       <t-link theme="primary" @click="router.push('/')">返回机箱列表</t-link>

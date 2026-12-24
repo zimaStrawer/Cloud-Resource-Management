@@ -31,7 +31,7 @@ page.on('pageerror',err=>errors.push(err.message))
 page.on('response',r=>{if (new URL(r.url()).pathname.startsWith('/api/'))console.log(new URL(r.url()).pathname,r.status(),r.headers()['x-gouxu-mode']||'')})
 const show=selector=>page.locator(selector).first().waitFor()
 async function signIn() {
-  await page.goto('/login')
+  await page.goto('/login?admin=1')
   await page.locator('input[name=username]').fill('admin')
   await page.locator('input[name=password]').fill(password)
   await page.locator('.login-form button[type=submit]').click()

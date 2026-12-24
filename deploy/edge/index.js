@@ -1,7 +1,9 @@
 import { sample } from './sample.js'
+import demoLogin from '../../frontend/src/api/public-demo.json' with {type:'json'}
 export { MacService } from './bridge.js'
 
 const user = {username:'admin',displayName:'ZimaStraw'}
+const guest = {username:demoLogin.username,displayName:'演示访客',demo:true}
 const age = 8 * 60 * 60
 const cookie = (value,seconds) => 'crm_web=' + value + '; Path=/api; Max-Age=' + seconds + '; Secure; HttpOnly; SameSite=Lax'
 const json = (data,status=200,extra={}) => Response.json(data,{status,headers:{'Cache-Control':'no-store',...extra}})
@@ -37,31 +39,41 @@ async function serve(request,env) {
     if (!upload && (size > 1048576 || (request.body && !size))) return error('请求长度无效',413)
   }
   const db = env.SESSIONS
-  const token = headers.get('Cookie')?.match(/(?:^|;\s*)crm_web=([a-f0-9-]{36})(?:;|$)/)?.[1]
+  // The full token, including the demo prefix, must match the stored session digest.
+  const token = headers.get('Cookie')?.match(/(?:^|;\s*)crm_web=((?:demo\.)?[a-f0-9-]{36})(?:;|$)/)?.[1]
   const key = token && await digest(token)
   if (path === '/api/auth/login' && method === 'POST') {
-    const limit = await env.LOGIN_LIMIT.limit({key:headers.get('CF-Connecting-IP') || 'unknown'})
-    if (!limit.success) return error('尝试次数过多，请稍后再登录',429)
     const body = await request.json().catch(()=>null)
-    if (body?.username !== 'admin' || !await matches(body.password,env.ADMIN_PASSWORD)) {
+    const demo = body?.username === demoLogin.username && body.password === demoLogin.password
+    const ip = headers.get('CF-Connecting-IP') || 'unknown'
+    const limit = await env.LOGIN_LIMIT.limit({key:demo ? 'demo:'+ip : ip})
+    if (!limit.success) return error('尝试次数过多，请稍后再登录',429)
+    if (!demo && (body?.username !== user.username || !await matches(body.password,env.ADMIN_PASSWORD))) {
       return error('账号或密码错误',401)
     }
-    const id = crypto.randomUUID()
+    const id = (demo ? 'demo.' : '') + crypto.randomUUID()
     await db.batch([
       db.prepare('DELETE FROM sessions WHERE expires<=? OR id=?').bind(Date.now(),key || null),
       db.prepare('INSERT INTO sessions (id,expires) VALUES (?,?)').bind(await digest(id),Date.now()+age*1000),
     ])
-    return json(user,200,{'Set-Cookie':cookie(id,age)})
+    return json(demo ? guest : user,200,{'Set-Cookie':cookie(id,age)})
   }
   if (path === '/api/auth/logout' && method === 'POST') {
     if (key) await db.prepare('DELETE FROM sessions WHERE id=?').bind(key).run()
     return json({ok:true},200,{'Set-Cookie':cookie('',0)})
   }
   const active = key && await db.prepare('SELECT 1 FROM sessions WHERE id=? AND expires>?').bind(key,Date.now()).first()
-  if (path === '/api/auth/session' && method === 'GET') return json({user:active?user:null})
+  const demo = token?.startsWith('demo.')
+  if (path === '/api/auth/session' && method === 'GET') return json({user:active ? (demo ? guest : user) : null})
   if (!active) return error('请重新登录',401)
 
   const probe = path === '/api/_ready' && method === 'GET'
+  // Public sessions never reach the Mac, even without the UI's read-only header.
+  if (demo) {
+    if (write) return error('演示账号仅可查看样例数据',403)
+    if (probe) return json({live:false})
+    return sampleResponse(url)
+  }
   const readOnly = headers.get('X-Gouxu-Read-Only') === '1'
   if (readOnly && write) return error('当前为只读样例，暂时无法保存',409)
   let response
@@ -76,8 +88,12 @@ async function serve(request,env) {
     return result
   }
   if (write) return json({message:'主服务连接中断，请恢复后核对操作结果，避免重复提交'},503,{'X-Gouxu-Mode':'sample'})
+  return sampleResponse(url)
+}
+
+function sampleResponse(url) {
   // EventSource stops reconnecting on 204. The client will poll /chassis for samples.
-  if (path === '/api/chassis/stream') return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}})
+  if (url.pathname === '/api/chassis/stream') return new Response(null,{status:204,headers:{'Cache-Control':'no-store'}})
   const data = sample(url)
   return json(data ?? {message:'只读样例中没有该记录'},data ? 200 : 404,{'X-Gouxu-Mode':'sample'})
 }

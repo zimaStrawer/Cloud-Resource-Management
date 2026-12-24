@@ -15,11 +15,15 @@ npx --yes wrangler@4.141.0 pages deploy dist --project-name gouxu-cloud --branch
 
 ## 线上演示与只读兜底
 
-Pages 通过 `CLOUD_API` 调用私有 Worker。浏览器使用独立的 `admin` 账号。D1 只保存登录会话凭据的摘要与过期时间，Cookie 有效期为 8 小时。站点管理员密码保存在本机 `~/Library/Application Support/GouxuCloud/admin-password.txt`，不使用本地开发口令。不要把这个目录提交到仓库。
+[分享登录页](https://gouxu-cloud.pages.dev/login) 默认预填公开的 `demo` / `demo123`。访客点击「登录」即可浏览仓库样例。演示会话始终只读，Worker 不会把业务请求转到 Mac。退出后重新预填，已有的管理员账号记忆保持不变。分享配置在 `frontend/src/api/public-demo.json`，仅可放公开信息。修改后需要同步发布 Worker 和 Pages。
+
+点击「切换账号」或打开[管理员入口](https://gouxu-cloud.pages.dev/login?admin=1) 可手动登录 `admin`。已登录的访客需要先退出。站点管理员密码保存在本机 `~/Library/Application Support/GouxuCloud/admin-password.txt`，不使用本地开发口令。不要把这个目录提交到仓库。
+
+Pages 通过 `CLOUD_API` 调用私有 Worker。D1 只保存登录会话凭据的摘要与过期时间，Cookie 有效期为 8 小时。发布后执行 `node frontend/tests/public-demo.mjs` 验证分享登录，无须管理员密码或中断连接器。
 
 Mac 用户登录后，launchd 启动独立的 C++ 服务及连接器。C++ 监听 `127.0.0.1:18746`，SQLite、上报历史和上传镜像保存在上述目录的 `data/` 中。连接器通过加密 WebSocket 主动连到站点的 `/api/_mac`，由 Durable Object 维护连接。连接器只处理列出的业务请求，不能指定其他主机、端口或转发浏览器凭据。前端镜像上传在 Pages 入口限制为 100 MiB。
 
-Mac 休眠、关机、退出登录或断网时，Cloudflare 上的登录仍可用。只读数据只取自仓库的 `backend/seed/`，不会包含在线演示的修改和上传文件。真实主机指标显示离线。网页显示「只读样例」时每 12 秒检查连接，恢复后重新加载当前页面的数据。创建表单和已打开的对话框会延后切换，避免丢失未提交的输入。未确认的写入不会自动重发，请在恢复后核对结果。此机制依赖浏览器能访问 Cloudflare，不提供浏览器本身断网时的离线访问。
+Mac 休眠、关机、退出登录或断网时，Cloudflare 上的登录仍可用。只读数据只取自仓库的 `backend/seed/`，不会包含在线演示的修改和上传文件。真实主机指标显示离线。管理员页面显示「只读样例」时每 12 秒检查连接，恢复后重新加载当前页面的数据。创建表单和已打开的对话框会延后切换，避免丢失未提交的输入。未确认的写入不会自动重发，请在恢复后核对结果。此机制依赖浏览器能访问 Cloudflare，不提供浏览器本身断网时的离线访问。
 
 ### 更新 Mac 与 Worker
 

@@ -26,9 +26,9 @@ const search = ref('')
 const router = useRouter()
 const signingOut = ref(false)
 const recovered = ref(0)
-watch(currentUser, user => { if (!user) sampleMode.value = false })
-watch(sampleMode, (enabled, _, cleanup) => {
-  if (!enabled) return
+watch(currentUser, user => { sampleMode.value = !!user?.demo }, { immediate:true })
+watch([sampleMode, currentUser], ([enabled, user], _, cleanup) => {
+  if (!enabled || !user || user.demo) return
   const controller = new AbortController()
   const timer = window.setInterval(async () => {
     // 保留未提交的表单；关闭对话框或离开创建页后再切换。
@@ -73,13 +73,15 @@ const tools = [
 </script>
 
 <template>
-  <RouterView v-if="route.name === 'login'" />
+  <RouterView v-if="route.name === 'login'" :key="route.fullPath" />
   <template v-else-if="currentUser">
   <header class="topbar">
     <div class="brand-lockup">
       <img class="brand-icon" src="./assets/shell/brand-icon.svg" alt="" />
       <span class="brand-wordmark"><img class="brand" src="./assets/shell/wordmark.png" alt="构序云" /></span>
-      <t-tag v-if="sampleMode" class="sample-mode" theme="warning" variant="light" size="small" role="status"
+      <t-tag v-if="currentUser.demo" class="sample-mode" theme="default" variant="light" size="small" role="status"
+        title="演示账号仅可查看样例数据">只读演示</t-tag>
+      <t-tag v-else-if="sampleMode" class="sample-mode" theme="warning" variant="light" size="small" role="status"
         title="主服务暂时离线，当前显示只读演示数据。恢复连接后自动刷新。">只读样例</t-tag>
     </div>
     <div class="top-actions">
