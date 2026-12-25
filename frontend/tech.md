@@ -22,7 +22,7 @@
 
 ### 常用命令
 
-在 `frontend/` 执行 `npm ci` 安装依赖，`npm run dev:all` 联合启动两个独立进程。单独开发可运行 `make -C ../backend run` 和 `npm run dev`。`npm run typecheck` 检查类型，`npm run build` 检查类型并构建，`npm run preview` 预览构建产物。后端集成测试执行 `make -C ../backend test`，浏览器回归执行 `npm run test:e2e`。登录、配置、接口和数据边界见[工程说明](../README.md)。
+在 `frontend/` 执行 `npm ci` 安装依赖，`npm run dev:all` 联合启动两个独立进程。单独开发可运行 `make -C ../backend run` 和 `npm run dev`。`npm run typecheck` 检查类型，`npm run build` 检查类型并构建，`npm run preview` 预览构建产物。后端集成测试执行 `make -C ../backend test`，浏览器回归执行 `npm run test:e2e`。登录、配置、接口和数据边界见[开发指南](../DEVELOPMENT.md)。
 
 ## 2. 架构与数据边界
 

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="42" viewBox="0 0 360 42" role="img" aria-label="gouxu-cloud.pages.dev · Live demo">
+  <rect width="360" height="42" rx="6" fill="#172638"/>
+  <path d="M226 0h128a6 6 0 0 1 6 6v30a6 6 0 0 1-6 6H226Z" fill="#0052d9"/>
+  <g fill="#fff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="15" text-anchor="middle">
+    <text x="113" y="26" font-weight="500">gouxu-cloud.pages.dev</text>
+    <text x="280" y="26" font-weight="600">Live demo</text>
+  </g>
+  <path d="M323 26l10-10m-9 0h9v9" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
